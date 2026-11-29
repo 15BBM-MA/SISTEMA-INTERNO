@@ -168,15 +168,21 @@
     .perm-row .seta { font-size:.8rem;color:var(--text-light);white-space:nowrap; }
     .row-x { background:none;border:1px solid var(--border);border-radius:6px;width:30px;height:34px;cursor:pointer;color:#dc2626;font-size:1rem; }
     /* Ocorrência estruturada (formulário) */
-    .ocor-card { border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fafbff; }
-    .ocor-head { display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; }
-    .ocor-num { font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--blue); }
-    .ocor-field { margin-bottom:9px; }
-    .ocor-lbl { display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px; }
+    .ocor-card { border:1px solid #dbe3f0;border-left:4px solid var(--blue);border-radius:12px;padding:16px 18px;margin-bottom:14px;background:#f8faff;box-shadow:0 1px 3px rgba(15,23,42,.05); }
+    .ocor-head { display:flex;justify-content:space-between;align-items:center;margin-bottom:12px; }
+    .ocor-num { display:flex;align-items:center;gap:7px;font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--blue); }
+    .ocor-dot { width:8px;height:8px;border-radius:50%;background:var(--blue); }
+    .ocor-close { background:none;border:none;color:#dc2626;font-size:1.25rem;line-height:1;cursor:pointer;padding:2px 9px;border-radius:7px;transition:background .15s; }
+    .ocor-close:hover { background:#fee2e2; }
+    .ocor-field { margin-bottom:12px; }
+    .ocor-card .form-control { width:100%; }
+    .ocor-lbl { display:block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px; }
     .ocor-lbl.nat { color:#1d4ed8; } .ocor-lbl.desc { color:#334155; }
     .ocor-lbl.saida { color:#15803d; } .ocor-lbl.chegada { color:#b45309; } .ocor-lbl.retorno { color:#b91c1c; }
-    .ocor-horarios { display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px; }
-    @media(max-width:768px){ .ocor-horarios{grid-template-columns:1fr} }
+    .ocor-horarios { display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px; }
+    .ocor-hfield { flex:0 0 150px; }
+    .ocor-hfield .form-control { width:150px; }
+    @media(max-width:768px){ .ocor-hfield,.ocor-hfield .form-control{ flex:1 1 100%;width:100%; } }
     /* Ocorrência no documento */
     .doc .ocor-doc { border-left:3px solid #1d4ed8;padding:4px 0 6px 10px;margin:8px 0 12px; }
     .doc .ocor-doc-num { font-weight:800;font-size:.86rem;color:#1d4ed8;margin-bottom:3px; }
@@ -329,18 +335,20 @@
       o = o || {};
       const n = ++_ocorN;
       return `<div class="ocor-card" data-ocor="${n}">
-        <div class="ocor-head"><span class="ocor-num">Ocorrência</span>
-          <button class="row-x" onclick="this.closest('.ocor-card').remove()">×</button></div>
+        <div class="ocor-head">
+          <span class="ocor-num"><span class="ocor-dot"></span>Ocorrência</span>
+          <button class="ocor-close" title="Remover ocorrência" onclick="this.closest('.ocor-card').remove()">×</button>
+        </div>
         <div class="ocor-field">
           <label class="ocor-lbl nat">Natureza da Ocorrência</label>
           <input class="form-control oc-nat" value="${esc(o.natureza||'')}" placeholder="Ex.: Incêndio em vegetação"/>
         </div>
         <div class="ocor-horarios">
-          <div class="ocor-field"><label class="ocor-lbl saida">Saída</label><input class="form-control oc-saida" type="time" value="${esc(o.saida||'')}"/></div>
-          <div class="ocor-field"><label class="ocor-lbl chegada">Chegada ao local</label><input class="form-control oc-chegada" type="time" value="${esc(o.chegada||'')}"/></div>
-          <div class="ocor-field"><label class="ocor-lbl retorno">Retorno</label><input class="form-control oc-retorno" type="time" value="${esc(o.retorno||'')}"/></div>
+          <div class="ocor-hfield"><label class="ocor-lbl saida">Saída</label><input class="form-control oc-saida" type="time" value="${esc(o.saida||'')}"/></div>
+          <div class="ocor-hfield"><label class="ocor-lbl chegada">Chegada ao local</label><input class="form-control oc-chegada" type="time" value="${esc(o.chegada||'')}"/></div>
+          <div class="ocor-hfield"><label class="ocor-lbl retorno">Retorno</label><input class="form-control oc-retorno" type="time" value="${esc(o.retorno||'')}"/></div>
         </div>
-        <div class="ocor-field">
+        <div class="ocor-field" style="margin-bottom:0">
           <label class="ocor-lbl desc">Descrição da Ocorrência</label>
           <textarea class="form-control oc-desc" rows="3" placeholder="Relato do atendimento…">${esc(o.descricao||'')}</textarea>
         </div>
