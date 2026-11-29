@@ -306,7 +306,7 @@
       }).filter(p=>p.saiu||p.entrou);
     }
 
-    // ── Puxar da escala ───────────────────────────────────────────
+    // ── Puxar da escala (guarnição por função) + permutas autorizadas do dia ──
     function puxarEscala(silencioso){
       const data = val('op_data'); if(!data){ if(!silencioso) BBM.toast('Informe a data primeiro.','error'); return; }
       const regs = (BBM.load('escala_registros')||[]).filter(r=>r.data===data);
@@ -318,7 +318,17 @@
       FUNCOES.forEach(f=>{ (porFunc[f]||['']).forEach(mil=>lista.push({funcao:f, militar:mil})); delete porFunc[f]; });
       Object.keys(porFunc).forEach(f=>porFunc[f].forEach(mil=>lista.push({funcao:f, militar:mil})));
       setGuarnicao(lista);
-      if(!silencioso) BBM.toast('Guarnição puxada da escala. Ajuste se necessário.');
+      const nPerm = puxarPermutasDoDia(data);
+      if(!silencioso) BBM.toast(`Guarnição puxada da escala${nPerm?` e ${nPerm} permuta(s) do dia`:''}. Confira e ajuste se necessário.`);
+    }
+    // Pré-preenche as permutas AUTORIZADAS (assinadas) do dia; o Cmt confirma ao assinar o livro.
+    function puxarPermutasDoDia(data){
+      const perms = (BBM.load('permutas_solicitacoes')||[])
+        .filter(p => p.status==='assinado' && p.data===data)
+        .map(p => ({ saiu:canonMilitar(p.solicitanteNome), entrou:canonMilitar(p.substitutoNome) }))
+        .filter(p => p.saiu || p.entrou);
+      if (perms.length) setPermutas(perms);
+      return perms.length;
     }
 
     // ── Coletar / status ──────────────────────────────────────────
@@ -467,6 +477,7 @@
       popularChefe('');
       setGuarnicao(null);
       setPermutas([]);
+      puxarEscala(true); // nova parte já vem com a escala e as permutas do dia
       setBloqueado(false);
       const devBanner=document.getElementById('devolucaoBanner'); if(devBanner) devBanner.style.display='none';
     }
@@ -603,7 +614,7 @@
     }
 
     // ── Início ────────────────────────────────────────────────────
-    BBM.ready(['escala_registros', KEY_OP], async () => {
+    BBM.ready(['escala_registros', 'permutas_solicitacoes', KEY_OP], async () => {
       partes = BBM.load(KEY_OP) || [];
       militares = await BBM.militares();
       try { const sb=await BBM.sb(); const {data}=await sb.rpc('listar_oficiais'); oficiais=data||[]; } catch(e){ oficiais=[]; }
