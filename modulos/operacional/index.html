@@ -93,7 +93,8 @@
           <div class="form-group"><label class="form-label">C) Alterações de viaturas</label><textarea class="form-control" id="op_viaturas" rows="2"></textarea></div>
 
           <div class="fc-sec">IV — Ocorrências</div>
-          <div class="form-group"><textarea class="form-control" id="op_ocorrencias" rows="6"></textarea></div>
+          <div id="ocorRows"></div>
+          <button class="btn btn-primary" style="font-size:.84rem;padding:7px 14px;margin:2px 0 4px" onclick="addOcorRow()">+ Registrar ocorrência</button>
 
           <div class="fc-sec">V — Outros</div>
           <div class="form-group"><textarea class="form-control" id="op_outros" rows="2"></textarea></div>
@@ -166,6 +167,22 @@
     .perm-row { display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;margin-bottom:8px;align-items:center; }
     .perm-row .seta { font-size:.8rem;color:var(--text-light);white-space:nowrap; }
     .row-x { background:none;border:1px solid var(--border);border-radius:6px;width:30px;height:34px;cursor:pointer;color:#dc2626;font-size:1rem; }
+    /* Ocorrência estruturada (formulário) */
+    .ocor-card { border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fafbff; }
+    .ocor-head { display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; }
+    .ocor-num { font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--blue); }
+    .ocor-field { margin-bottom:9px; }
+    .ocor-lbl { display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px; }
+    .ocor-lbl.nat { color:#1d4ed8; } .ocor-lbl.desc { color:#334155; }
+    .ocor-lbl.saida { color:#15803d; } .ocor-lbl.chegada { color:#b45309; } .ocor-lbl.retorno { color:#b91c1c; }
+    .ocor-horarios { display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px; }
+    @media(max-width:768px){ .ocor-horarios{grid-template-columns:1fr} }
+    /* Ocorrência no documento */
+    .doc .ocor-doc { border-left:3px solid #1d4ed8;padding:4px 0 6px 10px;margin:8px 0 12px; }
+    .doc .ocor-doc-num { font-weight:800;font-size:.86rem;color:#1d4ed8;margin-bottom:3px; }
+    .doc .ocor-k { font-weight:bold; }
+    .doc .ocor-k.nat { color:#1d4ed8; } .doc .ocor-k.desc { color:#334155; }
+    .doc .ocor-k.saida { color:#15803d; } .doc .ocor-k.chegada { color:#b45309; } .doc .ocor-k.retorno { color:#b91c1c; }
     @media(max-width:768px){ .grid3{grid-template-columns:1fr} .guar-row,.perm-row{grid-template-columns:1fr} .fc-actions .btn{flex:1;justify-content:center} }
     .hist-controls { display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px; }
     .hist-controls input { flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:.88rem;background:#fff;color:var(--text); }
@@ -306,6 +323,46 @@
       }).filter(p=>p.saiu||p.entrou);
     }
 
+    // ── Ocorrências estruturadas (repetíveis) ─────────────────────
+    let _ocorN = 0;
+    function ocorRowHtml(o){
+      o = o || {};
+      const n = ++_ocorN;
+      return `<div class="ocor-card" data-ocor="${n}">
+        <div class="ocor-head"><span class="ocor-num">Ocorrência</span>
+          <button class="row-x" onclick="this.closest('.ocor-card').remove()">×</button></div>
+        <div class="ocor-field">
+          <label class="ocor-lbl nat">Natureza da Ocorrência</label>
+          <input class="form-control oc-nat" value="${esc(o.natureza||'')}" placeholder="Ex.: Incêndio em vegetação"/>
+        </div>
+        <div class="ocor-horarios">
+          <div class="ocor-field"><label class="ocor-lbl saida">Saída</label><input class="form-control oc-saida" type="time" value="${esc(o.saida||'')}"/></div>
+          <div class="ocor-field"><label class="ocor-lbl chegada">Chegada ao local</label><input class="form-control oc-chegada" type="time" value="${esc(o.chegada||'')}"/></div>
+          <div class="ocor-field"><label class="ocor-lbl retorno">Retorno</label><input class="form-control oc-retorno" type="time" value="${esc(o.retorno||'')}"/></div>
+        </div>
+        <div class="ocor-field">
+          <label class="ocor-lbl desc">Descrição da Ocorrência</label>
+          <textarea class="form-control oc-desc" rows="3" placeholder="Relato do atendimento…">${esc(o.descricao||'')}</textarea>
+        </div>
+      </div>`;
+    }
+    function addOcorRow(o){ document.getElementById('ocorRows').insertAdjacentHTML('beforeend', ocorRowHtml(o)); }
+    function setOcorrencias(lista){
+      const c = document.getElementById('ocorRows'); c.innerHTML=''; _ocorN=0;
+      // compatibilidade: dados antigos vinham como texto único
+      if (typeof lista === 'string') { if (lista.trim()) addOcorRow({ descricao:lista }); return; }
+      (lista||[]).forEach(o=>addOcorRow(o));
+    }
+    function lerOcorrencias(){
+      return [...document.querySelectorAll('#ocorRows .ocor-card')].map(c=>({
+        natureza:(c.querySelector('.oc-nat').value||'').trim(),
+        saida:(c.querySelector('.oc-saida').value||'').trim(),
+        chegada:(c.querySelector('.oc-chegada').value||'').trim(),
+        retorno:(c.querySelector('.oc-retorno').value||'').trim(),
+        descricao:(c.querySelector('.oc-desc').value||'').trim(),
+      })).filter(o=>o.natureza||o.saida||o.chegada||o.retorno||o.descricao);
+    }
+
     // ── Puxar da escala (guarnição por função) + permutas autorizadas do dia ──
     function puxarEscala(silencioso){
       const data = val('op_data'); if(!data){ if(!silencioso) BBM.toast('Informe a data primeiro.','error'); return; }
@@ -344,7 +401,7 @@
         jornada: val('op_jornada'),
         permutas: lerPermutas(),
         atestado: val('op_atestado'), viaturas: val('op_viaturas'),
-        ocorrencias: val('op_ocorrencias'), outros: val('op_outros'), passagem: val('op_passagem'),
+        ocorrencias: lerOcorrencias(), outros: val('op_outros'), passagem: val('op_passagem'),
         status,
         criadoPor: anterior?anterior.criadoPor:(eu()?.nome||''),
         criadoPorId: anterior?anterior.criadoPorId:(eu()?.id||''),
@@ -472,7 +529,8 @@
     // ── Editar / limpar ───────────────────────────────────────────
     function limpar(){
       document.getElementById('op_id').value='';
-      ['op_dataProx','op_jornada','op_atestado','op_viaturas','op_ocorrencias','op_outros','op_passagem'].forEach(k=>document.getElementById(k).value='');
+      ['op_dataProx','op_jornada','op_atestado','op_viaturas','op_outros','op_passagem'].forEach(k=>document.getElementById(k).value='');
+      setOcorrencias([]);
       document.getElementById('op_data').value=hoje();
       popularChefe('');
       setGuarnicao(null);
@@ -498,7 +556,8 @@
       popularChefe(p.chefeId||'');
       setGuarnicao(p.guarnicao&&p.guarnicao.length?p.guarnicao:null);
       setPermutas(p.permutas||[]);
-      ['jornada','atestado','viaturas','ocorrencias','outros','passagem'].forEach(k=>document.getElementById('op_'+k).value=p[k]||'');
+      ['jornada','atestado','viaturas','outros','passagem'].forEach(k=>document.getElementById('op_'+k).value=p[k]||'');
+      setOcorrencias(p.ocorrencias);
       const podeEditar = p.status==='rascunho' && (!p.criadoPorId || p.criadoPorId===eu()?.id);
       setBloqueado(!podeEditar, p.status==='rascunho'?'Rascunho de outro usuário — somente leitura.':'Parte já assinada pelo Cmt — somente leitura.');
       const devBanner=document.getElementById('devolucaoBanner');
@@ -538,6 +597,21 @@
       const mot = (p.guarnicao||[]).find(g=>/motorista/i.test(g.funcao));
       const guarLista = (p.guarnicao||[]).map(g=>`${esc(g.funcao)}: ${esc(fmtMil(g.militar))||'—'}`).join('<br/>');
       const bloco = t => `<div class="texto">${nl(t)||'&nbsp;'}</div>`;
+      // Ocorrências estruturadas (ou texto legado)
+      const horaDoc = h => h ? esc(h) : '—';
+      const ocorrenciasHtml = oc => {
+        if (typeof oc === 'string') return bloco(oc); // dado antigo
+        const lista = (oc||[]).filter(o=>o.natureza||o.saida||o.chegada||o.retorno||o.descricao);
+        if (!lista.length) return `<div class="texto">Sem ocorrências no período.</div>`;
+        return lista.map((o,i)=>`<div class="ocor-doc">
+          <div class="ocor-doc-num">Ocorrência ${i+1}</div>
+          <p><span class="ocor-k nat">Natureza:</span> ${esc(o.natureza)||'—'}</p>
+          <p><span class="ocor-k saida">Saída:</span> ${horaDoc(o.saida)} &nbsp;•&nbsp;
+             <span class="ocor-k chegada">Chegada ao local:</span> ${horaDoc(o.chegada)} &nbsp;•&nbsp;
+             <span class="ocor-k retorno">Retorno:</span> ${horaDoc(o.retorno)}</p>
+          <p><span class="ocor-k desc">Descrição:</span><br/>${nl(o.descricao)||'—'}</p>
+        </div>`).join('');
+      };
       const permHtml = (p.permutas&&p.permutas.length)
         ? p.permutas.map(x=>`${esc(fmtMil(x.saiu))||'—'} permutou com ${esc(fmtMil(x.entrou))||'—'}`).join('<br/>')
         : '&nbsp;';
@@ -565,7 +639,7 @@
         <div class="sub">B) Atestado médico</div>${bloco(p.atestado)}
         <div class="sub">C) Alterações de viaturas</div>${bloco(p.viaturas)}
 
-        <h3>IV — Ocorrências</h3>${bloco(p.ocorrencias)}
+        <h3>IV — Ocorrências</h3>${ocorrenciasHtml(p.ocorrencias)}
         <h3>V — Outros</h3>${bloco(p.outros)}
         <h3>VI — Passagem de Serviço</h3>${bloco(p.passagem)}
 
