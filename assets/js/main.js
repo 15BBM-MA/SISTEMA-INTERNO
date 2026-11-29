@@ -200,11 +200,13 @@ window.BBM = {
   // pré-carrega coleções da nuvem antes de a página renderizar
   async ready(keys, cb) {
     await this.initAuth();
-    for (const k of (keys || [])) {
+    // Carrega todas as coleções EM PARALELO (antes era em série, uma após a outra).
+    const sb = await this.sb().catch(() => null);
+    await Promise.all((keys || []).map(async (k) => {
       const map = this._keyMap(k);
-      if (!map) continue;
+      if (!map) return;
       try {
-        const sb = await this.sb();
+        if (!sb) throw new Error('sem conexão');
         const { data, error } = await sb.from('app_dados').select('dados')
           .eq('modulo', map.modulo).eq('colecao', map.colecao);
         if (error) throw error;
@@ -217,7 +219,7 @@ window.BBM = {
         catch { this._cache[k] = []; }
         this._snap[k] = new Map(); // nada confirmado na nuvem
       }
-    }
+    }));
     if (cb) cb();
   },
 
