@@ -165,6 +165,7 @@
     .func-nome { font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-light);margin-bottom:6px; }
     .func-militar { font-size:1.05rem;font-weight:700;color:var(--navy); }
     .func-vazio { color:var(--text-light);font-weight:500;font-style:italic; }
+    .func-permuta { margin-top:5px;font-size:.78rem;font-weight:600;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:7px;padding:3px 8px;display:inline-block; }
 
     .joe-card { border-left-color:var(--red);background:#fff6f7; }
     .joe-tag { display:inline-block;background:var(--red);color:#fff;font-size:.64rem;font-weight:700;padding:2px 8px;border-radius:99px;letter-spacing:.05em;margin-left:8px;vertical-align:middle; }
@@ -189,7 +190,24 @@
     const FUNC = ['Comandante de Guarnição','Chefe de Linha','Auxiliar do Chefe de Linha','Motorista'];
     let registros = [];   // {id, data, funcao, militar, joe}
     let militares = [];    // {id, nome, posto, categoria}
+    let permutas = [];     // {data, solicitanteNome, substitutoNome, funcao, status}
     let diaSel = new Date().toISOString().slice(0,10);
+
+    // Comparação de nomes tolerante (mesma lógica usada em permutas)
+    function _normE(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\bbm\b/g,'').replace(/\s+/g,' ').trim(); }
+    function _mesmaE(a,b){ const x=_normE(a),y=_normE(b); return !!x&&!!y&&(x===y||x.includes(y)||y.includes(x)); }
+    // Retorna o substituto se há permuta AUTORIZADA (assinada) para este militar/dia (função opcional)
+    function substitutoPermuta(data, militar, funcao){
+      const p = permutas.find(p => p.status==='assinado' && p.data===data
+        && _mesmaE(p.solicitanteNome, militar)
+        && (!p.funcao || !funcao || _mesmaE(p.funcao, funcao)));
+      return p ? p.substitutoNome : null;
+    }
+    // Linha de permuta exibida abaixo do nome do escalado
+    function linhaPermuta(data, militar, funcao){
+      const sub = militar ? substitutoPermuta(data, militar, funcao) : null;
+      return sub ? `<div class="func-permuta">↔ Permuta — assume <b>${sub}</b></div>` : '';
+    }
 
     function showTab(id, btn){
       ['tabDia','tabMes','tabObs'].forEach(t=>document.getElementById(t).style.display='none');
@@ -222,6 +240,7 @@
           return `<div class="func-card">
             <div class="func-nome">${f}</div>
             <div class="func-militar ${r&&r.militar?'':'func-vazio'}">${r&&r.militar?r.militar:'— não escalado —'}</div>
+            ${r&&r.militar?linhaPermuta(diaSel, r.militar, f):''}
           </div>`;
         }).join('') + `</div>`;
         if (joes.length) {
@@ -229,6 +248,7 @@
             + joes.map(r=>`<div class="func-card joe-card">
                 <div class="func-nome">${r.funcao} <span class="joe-tag">JOE</span></div>
                 <div class="func-militar">${r.militar}</div>
+                ${linhaPermuta(diaSel, r.militar, r.funcao)}
               </div>`).join('') + `</div>`;
         }
       }
@@ -241,7 +261,9 @@
       if(!datas.length){ tb.innerHTML=`<tr><td colspan="7"><div class="empty-state"><p>Nenhuma escala cadastrada.</p></div></td></tr>`; return; }
       tb.innerHTML = datas.map(d=>{
         const r = registros.filter(x=>x.data===d);
-        const get = f => { const x=r.find(y=>y.funcao===f&&!y.joe); return x?x.militar:'—'; };
+        const get = f => { const x=r.find(y=>y.funcao===f&&!y.joe); if(!x) return '—';
+          const sub = substitutoPermuta(d, x.militar, f);
+          return sub ? `${x.militar}<br><span style="font-size:.72rem;color:#1d4ed8;font-weight:600">↔ ${sub}</span>` : x.militar; };
         const joes = r.filter(x=>x.joe).map(x=>`${x.militar} (${x.funcao.split(' ')[0]})`).join(', ');
         return `<tr>
           <td><strong>${BBM.formatDate(d)}</strong></td>
@@ -524,8 +546,9 @@
     // ── fim importação PDF ──────────────────────────────────────
 
     document.getElementById('diaData').value = diaSel;
-    BBM.ready(['escala_registros'], async ()=>{
+    BBM.ready(['escala_registros','permutas_solicitacoes'], async ()=>{
       registros = BBM.load('escala_registros');
+      permutas = BBM.load('permutas_solicitacoes') || [];
       if (!registros.length && BBM.nivel('escala')==='edicao') {
         seedEscala();
         BBM.toast('Escala de Junho importada.');
