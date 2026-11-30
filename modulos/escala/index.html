@@ -306,12 +306,21 @@
       joeTmp.forEach((j,i)=>{ const r=document.querySelectorAll('#joeEditor .joe-row')[i]; if(r){ r.children[0].value=j.funcao; r.children[1].value=j.militar; } });
     }
     function addJoe(){ joeTmp.push({funcao:'Motorista', militar:''}); renderJoeEditor(); }
+    // Recarrega as permutas da nuvem (para a escala sempre refletir o estado atual)
+    async function recarregarPermutas(){
+      try { await BBM.refresh('permutas_solicitacoes'); permutas = BBM.load('permutas_solicitacoes') || []; } catch(e){}
+    }
     async function salvarDia(){
       const data = document.getElementById('dData').value;
-      registros = registros.filter(r=>r.data!==data);   // limpa o dia
-      FUNC.forEach((f,i)=>{ const mil=document.getElementById('df_'+i).value; if(mil) registros.push({id:BBM.generateId(),data,funcao:f,militar:mil,joe:false}); });
-      joeTmp.forEach(j=>{ if(j.militar) registros.push({id:BBM.generateId(),data,funcao:j.funcao,militar:j.militar,joe:true}); });
-      BBM.save('escala_registros', registros);
+      // Concorrência: pega o estado mais recente da nuvem antes de mesclar (preserva o que outros salvaram)
+      const atuais = (await BBM.refresh('escala_registros')) || registros || [];
+      const outros = atuais.filter(r=>r.data!==data);   // tudo, menos o dia editado
+      const novosDia = [];
+      FUNC.forEach((f,i)=>{ const mil=document.getElementById('df_'+i).value; if(mil) novosDia.push({id:BBM.generateId(),data,funcao:f,militar:mil,joe:false}); });
+      joeTmp.forEach(j=>{ if(j.militar) novosDia.push({id:BBM.generateId(),data,funcao:j.funcao,militar:j.militar,joe:true}); });
+      registros = [...outros, ...novosDia];
+      await BBM.save('escala_registros', registros);
+      await recarregarPermutas();
       BBM.closeModal('modalDia');
       BBM.toast('Escala do dia salva.');
       renderDia();
@@ -518,7 +527,7 @@
       BBM.openModal('modalImportPdf');
     }
 
-    function confirmarImport() {
+    async function confirmarImport() {
       const parsed = window._importParsed;
       if (!parsed) return;
       const manterJoe = document.getElementById('importManterJoe').checked;
@@ -531,17 +540,19 @@
         joe:     false,
       }));
 
-      if (manterJoe) {
-        registros.filter(r => r.joe).forEach(j => novos.push(j));
-      }
+      // Concorrência + preservação: parte do estado atual da nuvem e substitui APENAS os dias importados
+      const atuais = (await BBM.refresh('escala_registros')) || registros || [];
+      const datasImport = new Set(parsed.map(r => r.date));
+      // mantém todos os outros dias; dos dias importados, mantém só os JOE (se o usuário marcou)
+      const mantidos = atuais.filter(r => !datasImport.has(r.data) || (manterJoe && r.joe));
+      registros = [...mantidos, ...novos];
 
-      registros = novos;
-      BBM.save('escala_registros', registros);
+      await BBM.save('escala_registros', registros);
+      await recarregarPermutas();
       BBM.closeModal('modalImportPdf');
       window._importParsed = null;
       renderDia();
-      const datas = [...new Set(novos.filter(r=>!r.joe).map(r=>r.data))].length;
-      BBM.toast(`Escala importada: ${datas} dias registrados.`);
+      BBM.toast(`Escala importada: ${datasImport.size} dias atualizados. Os demais meses foram preservados.`);
     }
     // ── fim importação PDF ──────────────────────────────────────
 
