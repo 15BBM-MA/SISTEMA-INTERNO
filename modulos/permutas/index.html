@@ -78,6 +78,11 @@
         <button type="button" class="btn btn-ghost" id="pmFiltroX" onclick="limparFiltroPermuta()" style="display:none">Limpar filtros</button>
       </div>
       <div id="pmContagem" class="pm-contagem"></div>
+      <div class="pm-vista-toggle">
+        <button id="btnVistaLista" class="pm-vtab active" onclick="setVista('lista')">☰ Lista</button>
+        <button id="btnVistaCal" class="pm-vtab" onclick="setVista('calendario')">▦ Calendário</button>
+      </div>
+      <div id="pmCalendario" style="display:none"></div>
       <div id="listaPermutas"></div>
     </div>
   </main>
@@ -190,6 +195,40 @@
     .pm-ass-nome { color:var(--text); font-weight:600; }
     .pm-ass.pend .pm-ass-nome { color:var(--text-light); font-weight:500; }
     .pm-acoes { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    /* Linha do card com ladrilho de data em destaque */
+    .pm-row { display:flex; gap:14px; align-items:stretch; }
+    .pm-info { flex:1; min-width:0; }
+    .pm-datebox { flex:0 0 62px; width:62px; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 0; color:#fff; text-align:center; align-self:flex-start; box-shadow:0 2px 6px -2px rgba(16,24,40,.3); }
+    .pm-datebox .dow { font-size:.62rem; font-weight:800; letter-spacing:.06em; opacity:.95; }
+    .pm-datebox .day { font-size:1.55rem; font-weight:800; line-height:1.05; font-family:'Rajdhani',sans-serif; }
+    .pm-datebox .mon { font-size:.62rem; font-weight:800; letter-spacing:.06em; opacity:.95; }
+    .pm-datebox.ok   { background:linear-gradient(160deg,#1f9d52,#15803d); }
+    .pm-datebox.wait { background:linear-gradient(160deg,#eab308,#b45309); }
+    .pm-datebox.rec  { background:linear-gradient(160deg,#ef4444,#b91c1c); }
+    /* Toggle de visão + calendário */
+    .pm-vista-toggle { display:inline-flex; gap:0; border:1px solid var(--border); border-radius:9px; overflow:hidden; margin-bottom:14px; }
+    .pm-vtab { background:var(--surface); border:none; padding:7px 16px; font-size:.82rem; font-weight:600; color:var(--text-mid); cursor:pointer; }
+    .pm-vtab.active { background:var(--red); color:#fff; }
+    .pm-cal { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 16px 18px; box-shadow:var(--shadow); margin-bottom:14px; }
+    .pm-cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .pm-cal-mes { font-weight:700; font-size:1rem; color:var(--navy); text-transform:capitalize; font-family:'Rajdhani',sans-serif; }
+    .pm-cal-nav { background:var(--bg); border:1px solid var(--border); border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:1.1rem; color:var(--text-mid); }
+    .pm-cal-nav:hover { background:var(--red); color:#fff; border-color:var(--red); }
+    .pm-cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+    .pm-cal-dow { text-align:center; font-size:.66rem; font-weight:700; letter-spacing:.04em; color:var(--text-light); text-transform:uppercase; padding-bottom:4px; }
+    .pm-cal-cell { aspect-ratio:1/1; border:1px solid transparent; border-radius:9px; padding:5px 6px; font-size:.8rem; color:var(--text-mid); position:relative; cursor:default; display:flex; flex-direction:column; }
+    .pm-cal-cell.vazio { background:transparent; }
+    .pm-cal-cell.tem { cursor:pointer; background:#fafbfd; border-color:var(--border); }
+    .pm-cal-cell.tem:hover { border-color:var(--red); }
+    .pm-cal-cell.sel { border-color:var(--red); background:#fff5f6; box-shadow:0 0 0 2px rgba(200,16,46,.15); }
+    .pm-cal-cell.hoje .pm-cal-num { color:var(--red); font-weight:800; }
+    .pm-cal-num { font-weight:600; }
+    .pm-cal-dots { margin-top:auto; display:flex; gap:3px; flex-wrap:wrap; }
+    .pm-cal-badge { align-self:flex-start; margin-top:auto; font-size:.64rem; font-weight:800; color:#fff; border-radius:20px; padding:1px 6px; }
+    .pm-cal-badge.ok{background:#15803d;} .pm-cal-badge.wait{background:#b45309;} .pm-cal-badge.rec{background:#b91c1c;} .pm-cal-badge.mix{background:#475569;}
+    .pm-cal-legenda { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:.72rem; color:var(--text-mid); }
+    .pm-cal-legenda i { width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:middle; }
+    @media(max-width:560px){ .pm-cal-cell{ font-size:.72rem; } .pm-datebox{ flex-basis:54px; width:54px; } }
     #docPermuta { display:none; }
     @media print {
       body * { visibility:hidden; }
@@ -271,18 +310,34 @@
         acoes = `<button class="btn btn-primary" style="font-size:.76rem;padding:4px 12px" onclick="abrirAssinar('${p.id}','${papel}')">✍ Assinar como ${papel}</button>
                  <button class="btn btn-ghost" style="font-size:.76rem;padding:4px 10px;color:#dc2626;border-color:#fca5a5" onclick="recusar('${p.id}')">Recusar</button>` + acoes;
       }
+      const dp = dateParts(p.data); const sc = statusCor(p.status);
       return `<div class="pm-card${papel?' urgente':''}">
-        <div class="pm-top">
-          <div>
-            <div class="pm-titulo">${p.solicitanteNome} → ${p.substitutoNome}</div>
-            <div class="pm-sub">Serviço de ${fmtData(p.data)}${p.funcao?' • '+p.funcao:''}${p.motivo?' • '+p.motivo:''}</div>
+        <div class="pm-row">
+          <div class="pm-datebox ${sc}" title="${fmtData(p.data)}">
+            <span class="dow">${dp.dow}</span><span class="day">${dp.day}</span><span class="mon">${dp.mon}</span>
           </div>
-          ${badgeStatus(p.status)}
+          <div class="pm-info">
+            <div class="pm-top">
+              <div>
+                <div class="pm-titulo">${p.solicitanteNome} → ${p.substitutoNome}</div>
+                <div class="pm-sub">${fmtData(p.data)}${p.funcao?' • '+p.funcao:''}${p.motivo?' • '+p.motivo:''}</div>
+              </div>
+              ${badgeStatus(p.status)}
+            </div>
+            ${blocoAss(p)}
+            <div class="pm-acoes">${acoes}</div>
+          </div>
         </div>
-        ${blocoAss(p)}
-        <div class="pm-acoes">${acoes}</div>
       </div>`;
     }
+    // Pedaços da data para o ladrilho (dia da semana, dia, mês)
+    function dateParts(d){
+      const dt = new Date(d+'T00:00:00');
+      const dow = ['DOM','SEG','TER','QUA','QUI','SEX','SÁB'][dt.getDay()];
+      const mon = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'][dt.getMonth()];
+      return { dow, day:String(dt.getDate()).padStart(2,'0'), mon };
+    }
+    function statusCor(s){ return s==='assinado' ? 'ok' : s==='recusado' ? 'rec' : 'wait'; }
 
     function render(){
       const u = eu();
@@ -305,8 +360,70 @@
       if (fSub)   lista = lista.filter(p => ehMesmaPessoa(p.substitutoNome, fSub));
       renderContagem(lista, fSolic, fSub);
       const el = document.getElementById('listaPermutas');
-      el.innerHTML = lista.length ? lista.map(cardPermuta).join('')
-        : `<div class="empty-state"><p>${(fSolic||fSub) ? 'Nenhuma permuta para esse filtro.' : 'Nenhuma permuta registrada.'}</p></div>`;
+      const cal = document.getElementById('pmCalendario');
+      if (pmVista === 'calendario') {
+        cal.style.display = '';
+        renderCalendario(lista);
+        if (pmDiaSel) {
+          const doDia = lista.filter(p => p.data === pmDiaSel);
+          el.innerHTML = `<div class="section-label" style="margin-top:4px">${fmtData(pmDiaSel)} — ${doDia.length} permuta(s)</div>`
+            + (doDia.length ? doDia.map(cardPermuta).join('') : `<div class="empty-state"><p>Sem permutas neste dia.</p></div>`);
+        } else {
+          el.innerHTML = `<div class="empty-state"><p>Toque em um dia marcado no calendário para ver as permutas.</p></div>`;
+        }
+      } else {
+        cal.style.display = 'none';
+        el.innerHTML = lista.length ? lista.map(cardPermuta).join('')
+          : `<div class="empty-state"><p>${(fSolic||fSub) ? 'Nenhuma permuta para esse filtro.' : 'Nenhuma permuta registrada.'}</p></div>`;
+      }
+    }
+
+    // ── Visão de calendário ───────────────────────────────────────
+    let pmVista = 'lista';
+    let pmMes = (() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); })();
+    let pmDiaSel = null;
+    function setVista(v){
+      pmVista = v;
+      document.getElementById('btnVistaLista').classList.toggle('active', v==='lista');
+      document.getElementById('btnVistaCal').classList.toggle('active', v==='calendario');
+      render();
+    }
+    function pmNavMes(delta){ pmMes = new Date(pmMes.getFullYear(), pmMes.getMonth()+delta, 1); pmDiaSel = null; render(); }
+    function pmSelDia(k){ pmDiaSel = (pmDiaSel===k) ? null : k; render(); }
+    function renderCalendario(lista){
+      const cal = document.getElementById('pmCalendario');
+      const ano = pmMes.getFullYear(), mes = pmMes.getMonth();
+      const porDia = {};
+      lista.forEach(p => { const dt=new Date((p.data||'')+'T00:00:00'); if(dt.getFullYear()===ano && dt.getMonth()===mes){ (porDia[p.data]=porDia[p.data]||[]).push(p); } });
+      const primeiro = new Date(ano, mes, 1).getDay();
+      const dias = new Date(ano, mes+1, 0).getDate();
+      const hojeK = new Date().toISOString().slice(0,10);
+      const nomeMes = pmMes.toLocaleDateString('pt-BR', { month:'long', year:'numeric' });
+      const dows = ['D','S','T','Q','Q','S','S'];
+      let cells = '';
+      for (let i=0;i<primeiro;i++) cells += '<div class="pm-cal-cell vazio"></div>';
+      for (let d=1; d<=dias; d++){
+        const k = `${ano}-${String(mes+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const arr = porDia[k] || [];
+        const tem = arr.length>0;
+        const cls = 'pm-cal-cell' + (tem?' tem':'') + (k===pmDiaSel?' sel':'') + (k===hojeK?' hoje':'');
+        let badge = '';
+        if (tem){ const cores=new Set(arr.map(p=>statusCor(p.status))); const cor = cores.size>1?'mix':[...cores][0]; badge = `<span class="pm-cal-badge ${cor}">${arr.length}</span>`; }
+        cells += `<div class="${cls}" ${tem?`onclick="pmSelDia('${k}')"`:''}><span class="pm-cal-num">${d}</span>${badge}</div>`;
+      }
+      cal.innerHTML = `
+        <div class="pm-cal-head">
+          <button class="pm-cal-nav" onclick="pmNavMes(-1)" title="Mês anterior">‹</button>
+          <span class="pm-cal-mes">${nomeMes}</span>
+          <button class="pm-cal-nav" onclick="pmNavMes(1)" title="Próximo mês">›</button>
+        </div>
+        <div class="pm-cal-grid">${dows.map(x=>`<div class="pm-cal-dow">${x}</div>`).join('')}${cells}</div>
+        <div class="pm-cal-legenda">
+          <span><i style="background:#15803d"></i>Assinada</span>
+          <span><i style="background:#b45309"></i>Aguardando</span>
+          <span><i style="background:#b91c1c"></i>Recusada</span>
+          <span><i style="background:#475569"></i>Vários status</span>
+        </div>`;
     }
 
     // Preenche as duas listas de praças (uma vez; mantém a seleção atual)
