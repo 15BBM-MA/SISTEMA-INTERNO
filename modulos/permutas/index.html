@@ -233,13 +233,27 @@
     @media print {
       body * { visibility:hidden; }
       #docPermuta, #docPermuta * { visibility:visible; }
-      #docPermuta { display:block; position:absolute; left:0; top:0; width:100%; padding:0 8mm; color:#000; font-size:11pt; }
-      #docPermuta h2 { text-align:center; font-size:13pt; margin:0; }
-      #docPermuta .doc-head { text-align:center; font-size:9.5pt; line-height:1.3; margin-bottom:16px; }
-      #docPermuta .doc-corpo { line-height:1.7; text-align:justify; margin:18px 0 40px; }
-      #docPermuta .doc-ass { display:flex; justify-content:space-between; gap:20px; margin-top:50px; }
-      #docPermuta .doc-ass div { flex:1; text-align:center; border-top:1px solid #000; padding-top:4px; font-size:9pt; }
-      @page { margin:16mm; }
+      @page { size:A4 portrait; margin:18mm 20mm; }
+      html, body { background:#fff; }
+      #docPermuta {
+        display:flex; flex-direction:column; box-sizing:border-box;
+        position:absolute; left:0; top:0; width:100%; min-height:261mm;
+        color:#111; font-family:'Times New Roman', Georgia, serif; font-size:12pt;
+      }
+      #docPermuta .doc-logo { display:block; width:78px; height:78px; margin:0 auto 6px; object-fit:contain; }
+      #docPermuta .doc-head { text-align:center; font-size:10.5pt; font-weight:700; line-height:1.4; letter-spacing:.2px; }
+      #docPermuta .doc-rule { border:0; border-top:1.5px solid #111; margin:12px 0 0; }
+      #docPermuta h2 { text-align:center; font-size:14pt; font-weight:700; letter-spacing:1px; text-transform:uppercase; margin:26px 0 4px; }
+      #docPermuta .doc-ref { text-align:center; font-size:9.5pt; color:#444; margin-bottom:22px; }
+      #docPermuta .doc-corpo { line-height:1.9; text-align:justify; text-indent:1.2cm; }
+      #docPermuta .doc-corpo p { margin:0 0 14px; }
+      #docPermuta .doc-recusa { color:#b91c1c; font-weight:700; }
+      #docPermuta .doc-local { margin-top:26px; text-align:right; font-size:11pt; }
+      #docPermuta .doc-ass { margin-top:auto; display:flex; justify-content:space-between; gap:24px; padding-top:14px; }
+      #docPermuta .doc-ass .sig { flex:1; text-align:center; }
+      #docPermuta .doc-ass .sig .line { border-top:1px solid #111; margin:34px 14px 6px; }
+      #docPermuta .doc-ass .sig .nome { font-weight:700; font-size:10.5pt; }
+      #docPermuta .doc-ass .sig .sub { font-size:8.5pt; color:#444; }
     }
   </style>
 
@@ -644,24 +658,33 @@
     // ── Documento para impressão ──────────────────────────────────
     function imprimirPermuta(id){
       const p = permutas.find(x=>x.id===id); if(!p) return;
-      const assLinha = (label, ass) => `<div>${label}<br/>${ass?`Assinado em ${fmtDataHora(ass.em)}`:'____________________'}</div>`;
+      const sig = (label, nome, ass) => `<div class="sig">
+          <div class="line"></div>
+          <div class="nome">${nome}</div>
+          <div class="sub">${label}${ass?` · Assinado em ${fmtDataHora(ass.em)}`:' · (pendente)'}</div>
+        </div>`;
+      const hoje = new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
       document.getElementById('docPermuta').innerHTML = `
+        <img class="doc-logo" src="../../assets/img/logo.png" alt=""/>
         <div class="doc-head">
           ESTADO DO MARANHÃO<br/>CORPO DE BOMBEIROS MILITAR<br/>15º BATALHÃO DE BOMBEIROS MILITAR — CHAPADINHA/MA
         </div>
-        <h2>TERMO DE PERMUTA DE SERVIÇO</h2>
+        <hr class="doc-rule"/>
+        <h2>Termo de Permuta de Serviço</h2>
+        <div class="doc-ref">Documento gerado pelo sistema interno do 15º BBM</div>
         <div class="doc-corpo">
-          O militar <strong>${p.solicitantePosto?p.solicitantePosto+' ':''}${p.solicitanteNome}</strong> solicita a permuta do serviço
+          <p>O militar <strong>${p.solicitantePosto?p.solicitantePosto+' ':''}${p.solicitanteNome}</strong> solicita a permuta do serviço
           escalado para o dia <strong>${fmtData(p.data)}</strong>${p.funcao?` (função: ${p.funcao})`:''}, a ser assumido
-          pelo militar <strong>${p.substitutoNome}</strong>.
-          ${p.motivo?`<br/><br/>Motivo: ${p.motivo}.`:''}
-          <br/><br/>Declaram as partes estar de acordo com a presente permuta, sujeita à homologação do escalante dos praças.
-          ${p.status==='recusado'?`<br/><br/><strong>PERMUTA RECUSADA</strong>${p.recusadoPor?` por ${p.recusadoPor}`:''}${p.recusadoMotivo?` — ${p.recusadoMotivo}`:''}.`:''}
+          pelo militar <strong>${p.substitutoNome}</strong>.</p>
+          ${p.motivo?`<p>Motivo: ${p.motivo}.</p>`:''}
+          <p>Declaram as partes estar de acordo com a presente permuta, sujeita à homologação do escalante dos praças.</p>
+          ${p.status==='recusado'?`<p class="doc-recusa">PERMUTA RECUSADA${p.recusadoPor?` por ${p.recusadoPor}`:''}${p.recusadoMotivo?` — ${p.recusadoMotivo}`:''}.</p>`:''}
         </div>
+        <div class="doc-local">Chapadinha/MA, ${hoje}.</div>
         <div class="doc-ass">
-          ${assLinha('Solicitante: '+p.solicitanteNome, p.ass.solicitante)}
-          ${assLinha('Substituto: '+p.substitutoNome, p.ass.substituto)}
-          ${assLinha('Escalante: '+(p.escalanteNome||'—'), p.ass.escalante)}
+          ${sig('Solicitante', p.solicitanteNome, p.ass.solicitante)}
+          ${sig('Substituto', p.substitutoNome, p.ass.substituto)}
+          ${sig('Escalante', p.escalanteNome||'—', p.ass.escalante)}
         </div>`;
       window.print();
     }
