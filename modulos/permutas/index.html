@@ -231,14 +231,14 @@
     @media(max-width:560px){ .pm-cal-cell{ font-size:.72rem; } .pm-datebox{ flex-basis:54px; width:54px; } }
     #docPermuta { display:none; }
     @media print {
-      body * { visibility:hidden; }
-      #docPermuta, #docPermuta * { visibility:visible; }
       @page { size:A4 portrait; margin:18mm 20mm; }
-      html, body { background:#fff; }
+      html, body { background:#fff !important; height:auto !important; }
+      body > *:not(#docPermuta) { display:none !important; }
       #docPermuta {
-        display:flex; flex-direction:column; box-sizing:border-box;
-        position:absolute; left:0; top:0; width:100%; min-height:261mm;
+        display:flex !important; flex-direction:column; box-sizing:border-box;
+        width:100%; min-height:255mm; break-inside:avoid; page-break-inside:avoid;
         color:#111; font-family:'Times New Roman', Georgia, serif; font-size:12pt;
+        -webkit-print-color-adjust:exact; print-color-adjust:exact;
       }
       #docPermuta .doc-logo { display:block; width:78px; height:78px; margin:0 auto 6px; object-fit:contain; }
       #docPermuta .doc-head { text-align:center; font-size:10.5pt; font-weight:700; line-height:1.4; letter-spacing:.2px; }
@@ -507,11 +507,13 @@
       if (!okSenha) { btn.disabled=false; btn.textContent='Assinar e solicitar'; return mostra('Senha incorreta.'); }
       const serv = meusServicos[ix];
       const agora = new Date().toISOString();
+      const subM = pracas.find(m => ehMesmaPessoa(m.nome, substituto));
       const p = {
         id: BBM.generateId(), criadoEm: agora,
         solicitanteNome: u.nome, solicitantePosto: u.posto||'',
         data: serv.data, funcao: serv.funcao||'',
-        substitutoNome: substituto,
+        substitutoNome: substituto, substitutoPosto: (subM && subM.posto) || '',
+        substitutoNomeCompleto: (subM && (subM.nomeRaw || subM.nomeMilitar)) || substituto,
         escalanteNome,
         motivo: document.getElementById('pMotivo').value.trim(),
         status: 'aguardando_substituto',
@@ -658,13 +660,19 @@
     // ── Documento para impressão ──────────────────────────────────
     function imprimirPermuta(id){
       const p = permutas.find(x=>x.id===id); if(!p) return;
-      const sig = (label, nome, ass) => `<div class="sig">
+      // dados do substituto: patente + nome completo + função (retrocompatível)
+      const subM = pracas.find(m => ehMesmaPessoa(m.nome, p.substitutoNome));
+      const subPosto = p.substitutoPosto || (subM && subM.posto) || '';
+      const subNome  = p.substitutoNomeCompleto || (subM && (subM.nomeRaw || subM.nomeMilitar)) || p.substitutoNome;
+      const subFull  = `${subPosto?subPosto+' ':''}${subNome}`;
+      const sig = (label, nome, extra, ass) => `<div class="sig">
           <div class="line"></div>
           <div class="nome">${nome}</div>
-          <div class="sub">${label}${ass?` · Assinado em ${fmtDataHora(ass.em)}`:' · (pendente)'}</div>
+          <div class="sub">${label}${extra?' · '+extra:''}${ass?` · Assinado em ${fmtDataHora(ass.em)}`:' · (pendente)'}</div>
         </div>`;
       const hoje = new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
-      document.getElementById('docPermuta').innerHTML = `
+      const el = document.getElementById('docPermuta');
+      el.innerHTML = `
         <img class="doc-logo" src="../../assets/img/logo.png" alt=""/>
         <div class="doc-head">
           ESTADO DO MARANHÃO<br/>CORPO DE BOMBEIROS MILITAR<br/>15º BATALHÃO DE BOMBEIROS MILITAR — CHAPADINHA/MA
@@ -675,18 +683,22 @@
         <div class="doc-corpo">
           <p>O militar <strong>${p.solicitantePosto?p.solicitantePosto+' ':''}${p.solicitanteNome}</strong> solicita a permuta do serviço
           escalado para o dia <strong>${fmtData(p.data)}</strong>${p.funcao?` (função: ${p.funcao})`:''}, a ser assumido
-          pelo militar <strong>${p.substitutoNome}</strong>.</p>
+          pelo militar <strong>${subFull}</strong>${p.funcao?`, na função de <strong>${p.funcao}</strong>`:''}.</p>
           ${p.motivo?`<p>Motivo: ${p.motivo}.</p>`:''}
           <p>Declaram as partes estar de acordo com a presente permuta, sujeita à homologação do escalante dos praças.</p>
           ${p.status==='recusado'?`<p class="doc-recusa">PERMUTA RECUSADA${p.recusadoPor?` por ${p.recusadoPor}`:''}${p.recusadoMotivo?` — ${p.recusadoMotivo}`:''}.</p>`:''}
         </div>
         <div class="doc-local">Chapadinha/MA, ${hoje}.</div>
         <div class="doc-ass">
-          ${sig('Solicitante', p.solicitanteNome, p.ass.solicitante)}
-          ${sig('Substituto', p.substitutoNome, p.ass.substituto)}
-          ${sig('Escalante', p.escalanteNome||'—', p.ass.escalante)}
+          ${sig('Solicitante', `${p.solicitantePosto?p.solicitantePosto+' ':''}${p.solicitanteNome}`, '', p.ass.solicitante)}
+          ${sig('Substituto', subFull, p.funcao||'', p.ass.substituto)}
+          ${sig('Escalante', p.escalanteNome||'—', '', p.ass.escalante)}
         </div>`;
-      window.print();
+      // só imprime depois da logo carregar, senão sai em branco
+      const img = el.querySelector('img.doc-logo');
+      const go = () => window.print();
+      if (img && !img.complete) { img.onload = go; img.onerror = go; setTimeout(go, 1500); }
+      else go();
     }
 
     // ── Início ────────────────────────────────────────────────────
