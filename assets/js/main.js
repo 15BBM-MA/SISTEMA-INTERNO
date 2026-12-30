@@ -603,62 +603,58 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // ---- Injeta o item DAT no menu lateral (em todas as páginas, se tiver acesso) ----
+  // ---- Menu lateral: reconstruído a partir de UMA lista única ----
+  // Antes cada página tinha seu próprio HTML de menu (que divergia: DAT
+  // duplicado, Permutas no fim). Agora o menu é sempre idêntico e vem daqui.
   const navEl = document.querySelector('.sidebar-nav');
-  if (navEl && BBM.moduloAtual() !== 'dat' && BBM.nivel('dat') !== 'nenhum') {
-    const a = document.createElement('a');
-    a.className = 'nav-item';
-    a.href = ROOT + 'modulos/dat/index.html';
-    a.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span><span class="nav-text">DAT</span><span class="nav-arrow">›</span>';
-    navEl.appendChild(a);
-  }
-
-  // ---- Injeta o item Livro de Serviço Operacional no menu lateral ----
-  if (navEl && BBM.moduloAtual() !== 'operacional' && BBM.nivel('operacional') !== 'nenhum') {
-    const a = document.createElement('a');
-    a.className = 'nav-item';
-    a.href = ROOT + 'modulos/operacional/index.html';
-    a.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-text">Livro Operacional</span><span class="nav-arrow">›</span>';
-    navEl.appendChild(a);
-  }
-
-  // ---- Injeta o item TAF (Aptidão Física) no menu lateral ----
-  if (navEl && BBM.moduloAtual() !== 'taf' && BBM.nivel('taf') !== 'nenhum') {
-    const a = document.createElement('a');
-    a.className = 'nav-item';
-    a.href = ROOT + 'modulos/taf/index.html';
-    a.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6.5 6.5h11M6.5 17.5h11M4 6.5v11M20 6.5v11M2 9v6M22 9v6"/></svg></span><span class="nav-text">TAF</span><span class="nav-arrow">›</span>';
-    navEl.appendChild(a);
-  }
-
-  // ---- Ordena o menu lateral e aninha "Permutas" sob "Escala de Serviço" ----
   if (navEl) {
-    const txt = a => (a.querySelector('.nav-text')?.textContent || '').trim();
-    const href = a => a.getAttribute('href') || '';
-    // Retira qualquer "Permutas" de topo (será reposicionado como subitem da Escala)
-    let permA = null;
-    navEl.querySelectorAll('a.nav-item').forEach(a => {
-      if (href(a).includes('permutas/')) { permA = a; a.remove(); }
-    });
-    // Ordena os itens de topo em ordem alfabética (o rótulo "Módulos" permanece no topo)
-    [...navEl.querySelectorAll('a.nav-item')]
-      .sort((x, y) => txt(x).localeCompare(txt(y), 'pt', { sensitivity: 'base' }))
-      .forEach(a => navEl.appendChild(a));
-    // Subitem "Permutas" logo abaixo de "Escala de Serviço"
-    if (BBM.nivel('permutas') !== 'nenhum') {
-      const ativo = (permA && permA.classList.contains('active')) || BBM.moduloAtual() === 'permutas';
-      if (!permA) {
-        permA = document.createElement('a');
-        permA.href = ROOT + 'modulos/permutas/index.html';
-        permA.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span><span class="nav-text">Permutas</span><span class="nav-arrow">›</span>';
+    const IC = {
+      viaturas:'<rect x="1" y="8" width="22" height="10" rx="2"/><path d="M5 8V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+      almoxarifado:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+      escala:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      permutas:'<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+      'bombeiro-mirim':'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+      estrutura:'<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+      operacional:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+      manutencao:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+      dat:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+      taf:'<path d="M6.5 6.5h11M6.5 17.5h11M4 6.5v11M20 6.5v11M2 9v6M22 9v6"/>',
+    };
+    // key = pasta do módulo; gated = só aparece com acesso.
+    const MENU = [
+      { key:'viaturas',       folder:'viaturas',       label:'Viaturas' },
+      { key:'almoxarifado',   folder:'almoxarifado',   label:'Patrimônio' },
+      { key:'escala',         folder:'escala',         label:'Escala de Serviço' },
+      { key:'bombeiro-mirim', folder:'bombeiro-mirim', label:'Bombeiro Mirim' },
+      { key:'estrutura',      folder:'estrutura',      label:'Estrutura Interna' },
+      { key:'manutencao',     folder:'manutencao',     label:'Manutenção' },
+      { key:'dat',            folder:'dat',            label:'DAT',               gated:true },
+      { key:'operacional',    folder:'operacional',    label:'Livro Operacional', gated:true },
+      { key:'taf',            folder:'taf',            label:'TAF',               gated:true },
+    ];
+    const atual = BBM.moduloAtual();
+    const mkItem = (m, sub) => {
+      const a = document.createElement('a');
+      a.className = 'nav-item' + (atual === m.folder ? ' active' : '');
+      a.href = ROOT + 'modulos/' + m.folder + '/index.html';
+      a.dataset.mod = m.key;
+      if (sub) { a.style.paddingLeft = '2.6rem'; a.style.fontSize = '.86rem'; }
+      a.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'
+        + (IC[m.key] || '') + '</svg></span><span class="nav-text">' + m.label + '</span><span class="nav-arrow">›</span>';
+      return a;
+    };
+    // limpa os itens que vieram no HTML estático (fonte única: MENU)
+    navEl.querySelectorAll('a.nav-item').forEach(a => a.remove());
+    const visiveis = MENU.filter(m => !m.gated || BBM.nivel(m.key) !== 'nenhum')
+      .sort((x, y) => x.label.localeCompare(y.label, 'pt', { sensitivity: 'base' }));
+    visiveis.forEach(m => {
+      const a = mkItem(m);
+      navEl.appendChild(a);
+      // Permutas fica fixo logo abaixo de Escala de Serviço
+      if (m.key === 'escala' && BBM.nivel('permutas') !== 'nenhum') {
+        navEl.appendChild(mkItem({ key:'permutas', folder:'permutas', label:'Permutas' }, true));
       }
-      permA.className = 'nav-item' + (ativo ? ' active' : '');
-      permA.style.paddingLeft = '2.6rem';   // recuo indica subordinação à Escala
-      permA.style.fontSize = '.86rem';
-      const escala = [...navEl.querySelectorAll('a.nav-item')].find(a => href(a).includes('escala/'));
-      if (escala) navEl.insertBefore(permA, escala.nextSibling);
-      else navEl.appendChild(permA);
-    }
+    });
   }
 
   // ---- Enforcement de acesso ao módulo ----
