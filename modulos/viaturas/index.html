@@ -116,6 +116,11 @@
     .hist-fotos img { width:100%; height:80px; object-fit:cover; border-radius:4px; border:1px solid #e5e7eb; }
     .hist-acoes { display:flex; gap:6px; align-items:center; margin-left:4px; }
     .hist-acoes .btn { font-size:.72rem; padding:3px 10px; }
+    .hist-vertodos { width:100%; margin-top:6px; padding:11px; border:1px dashed #d1d5db; border-radius:8px; background:#fff; color:#C8102E; font-weight:700; font-size:.85rem; cursor:pointer; transition:background .15s,border-color .15s; }
+    .hist-vertodos:hover { background:#fef2f2; border-color:#C8102E; }
+    .hist-loading { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:34px 0; color:var(--text-light); font-size:.85rem; }
+    .hist-spinner { width:34px; height:34px; border:3px solid #f3d3d8; border-top-color:#C8102E; border-radius:50%; animation:histSpin .7s linear infinite; }
+    @keyframes histSpin { to { transform:rotate(360deg); } }
 
     /* ── Modais sobre o overlay de detalhe ── */
     #modalSenha, #modalAssinaturaOficial { z-index: 400 !important; }
@@ -718,6 +723,8 @@
     let _rascunhoId  = null;  // id do rascunho em edição
     let _dadosPendentes = null;
     let _clParaAssinar  = null;
+    let _histExpandido  = false;  // histórico: mostrar só os 3 últimos ou todos
+    const HIST_INICIAL  = 3;
 
     // ── Inicialização: carrega escala + checklists + frota da nuvem ─
     BBM.ready(['escala_registros', KEY_CL, KEY_FROTA], () => {
@@ -1045,6 +1052,7 @@
       document.getElementById('detTitle').textContent = viaturaAtual.denominacao + ' — ' + viaturaAtual.tipo;
       preencherInfo();
       iniciarChecklist();
+      _histExpandido = false; // sempre começa mostrando só os últimos
       renderHistorico();
       const tabIdx = tab==='paneChecklist' ? 2 : tab==='paneHistorico' ? 3 : 1;
       mudarTab(tab||'paneInfo', document.querySelector(`.dtab:nth-child(${tabIdx})`));
@@ -1645,7 +1653,11 @@
       if (!lista.length) {
         el.innerHTML = '<div style="color:#9ca3af;text-align:center;padding:30px 0">Nenhum checklist registrado.</div>'; return;
       }
-      el.innerHTML = lista.map(cl => {
+      // Busca ativa mostra todos os resultados; sem busca, só os últimos até expandir.
+      const temBusca = !!q;
+      const mostrar = (_histExpandido || temBusca) ? lista : lista.slice(0, HIST_INICIAL);
+      const ocultos = lista.length - mostrar.length;
+      el.innerHTML = mostrar.map(cl => {
         const temRuim = Object.entries(cl.itens||{}).some(([k,v])=>!k.startsWith('obs_')&&v==='RUIM');
         const qualBadge = temRuim ? '<span class="hist-badge-att">⚠ Com RUIM</span>' : '<span class="hist-badge-ok">✓ OK</span>';
         // Na pendência, dizer de quem se está esperando — "Ag. Chefe" não
@@ -1691,6 +1703,18 @@
           </div>
         </div>`;
       }).join('');
+      if (ocultos > 0) {
+        el.innerHTML += `<button class="hist-vertodos" onclick="verTodoHistorico()">Ver todos os históricos (+${ocultos})</button>`;
+      }
+    }
+
+    // Mostra o restante do histórico sob demanda, com animação de carregando.
+    function verTodoHistorico() {
+      const el = document.getElementById('histLista');
+      el.innerHTML = '<div class="hist-loading"><div class="hist-spinner"></div><span>Carregando histórico…</span></div>';
+      _histExpandido = true;
+      // cede um quadro para o spinner aparecer antes de montar a lista cheia
+      setTimeout(renderHistorico, 350);
     }
 
     function toggleHist(head) { head.nextElementSibling.classList.toggle('open'); }
